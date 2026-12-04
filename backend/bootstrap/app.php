@@ -14,7 +14,14 @@ $app = Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trustProxies(at: ['127.0.0.1', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16']);
+        // TRUSTED_PROXIES: comma-separated IPs/CIDRs, or '*' behind a platform edge
+        // (Railway). Unset keeps the private-network default.
+        $trustedProxies = Env::get('TRUSTED_PROXIES');
+        $middleware->trustProxies(at: match (true) {
+            $trustedProxies === '*' => '*',
+            is_string($trustedProxies) && $trustedProxies !== '' => array_map('trim', explode(',', $trustedProxies)),
+            default => ['127.0.0.1', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'],
+        });
 
         // Sanctum SPA mode: same-origin requests carrying the session cookie are
         // treated as stateful, so api routes guarded by `auth:web,sanctum`
